@@ -1,0 +1,15 @@
+# generated data (re-create with: Lab1 generate / Lab1 split)
+numbers.txt
+numbers.expected.txt
+parts/
+# build output / IDE
+bin/
+obj/
+.idea/
+.vs/
+*.user
+# assignment sheet
+*.pdf
+
+# personal defense notes
+PRESENTATION.md

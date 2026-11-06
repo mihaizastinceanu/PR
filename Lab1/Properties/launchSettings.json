@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "help": { "commandName": "Project", "commandLineArgs": "help", "workingDirectory": "$(SolutionDir)" },
+    "generate": { "commandName": "Project", "commandLineArgs": "generate", "workingDirectory": "$(SolutionDir)" },
+    "split": { "commandName": "Project", "commandLineArgs": "split --parts 8 --out parts", "workingDirectory": "$(SolutionDir)" },
+    "task1a (8 threads)": { "commandName": "Project", "commandLineArgs": "task1a --threads 8", "workingDirectory": "$(SolutionDir)" },
+    "task1b (all versions)": { "commandName": "Project", "commandLineArgs": "task1b --version all", "workingDirectory": "$(SolutionDir)" },
+    "task1c (8 workers)": { "commandName": "Project", "commandLineArgs": "task1c --workers 8", "workingDirectory": "$(SolutionDir)" },
+    "task2 (USB, 1 thread)": { "commandName": "Project", "commandLineArgs": "task2 --dir E:\\parts --threads 1", "workingDirectory": "$(SolutionDir)" },
+    "info": { "commandName": "Project", "commandLineArgs": "info", "workingDirectory": "$(SolutionDir)" }
+  }
+}
