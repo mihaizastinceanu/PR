@@ -154,40 +154,20 @@ a whole number from 1 to 10 000. `Shop.PlaceOrder` then compares the quantities 
 
 ### 2.2 Results
 
-```
-connected to 127.0.0.1:5050 as client, type help
-WELCOME to the coffee shop. HELLO client|provider, MENU, ORDER <product> <qty> ..., HELP
-OK role=client
-MENU coffee=20 (4s), tea=20 (3s), croissant=20 (2s)
-ACCEPTED order=1 time=7s
-READY order=1
-REFUSED coffee: asked 9999, left 20
-ERROR unknown product 'pizza', we have coffee, tea, croissant
-ERROR quantity of coffee must be a whole number from 1 to 10000
-ERROR only the provider can deliver (send HELLO provider first)
-sent 'ME' + 'NU\nMENU\n' -> expect two MENU answers
-MENU coffee=20 (4s), tea=19 (3s), croissant=18 (2s)
-MENU coffee=20 (4s), tea=19 (3s), croissant=18 (2s)
-```
+Every program was started by hand in its own console window (`cmd.exe`); the figures are screenshots of these
+windows. The server was started with `Lab2 server 5050 --stock 20`, then one client.
 
-*Listing 2.2 - The client window: menu, an order of 7 s, refusals, errors and the split test*
+![Client](img/fig_client.png)
 
-```
-11:35:59.324 | 127.0.0.1:62332 | client: order croissant 2 te...
-11:35:59.331 | 127.0.0.1:62332 | order #1 accepted: croissant 2 tea 1, 7s
-11:35:59.331 | worker 9        | preparing order #1 (7s)
-11:36:06.337 | worker 9        | order #1 ready
-11:36:07.250 | 127.0.0.1:62332 | order refused: coffee: asked 9999, left 20
-11:36:07.600 | 127.0.0.1:62332 | invalid input: unknown product 'pizza', ...
-11:36:08.917 | 127.0.0.1:62332 | client: MENU
-11:36:08.917 | 127.0.0.1:62332 | client: MENU
-```
+*Figure 2.1 - The client window: menu, an order of 7 s, refusals, errors and the split test*
 
-*Listing 2.3 - The server log of the same session, with the endpoint of the client*
+![Server](img/fig_server.png)
 
-The order was accepted at 11:35:59.331 and was ready at 11:36:06.337, exactly 7 s later. `test split` sends `ME`,
-waits 300 ms, then sends `NU\nMENU\n` in one piece. The server answered two menus, so a message split in two pieces
-and two messages in one piece are both handled.
+*Figure 2.2 - The server window of the same session, with the endpoint of the client*
+
+The order was accepted at 13:32:20.897 and was ready at 13:32:27.904, 7 s later. `test split` sends `ME`, waits
+300 ms, then sends `NU\nMENU\n` in one piece. The server answered two menus, so a message split in two pieces and
+two messages in one piece are both handled.
 
 ### 2.3 Answers to the questions
 
@@ -238,29 +218,20 @@ connected, and then all of them order at the same moment. The clock starts when 
 
 ### 3.2 Results
 
-```
-Lab2 server 5050 --stock 100
-Lab2 demo 127.0.0.1 5050 20 croissant 1
+A second server was started with `Lab2 server 5051 --stock 100` (16 workers, one per logical processor), and the demo
+opened 20 clients that ordered one croissant each at the same moment. 16 orders were ready after 2 s; the other 4
+waited in the queue for a free worker and were ready after 4 s (Figure 3.1).
 
-20 clients will order 'croissant 1' at the same moment
-...
-summary:
-   16 x READY    after   2.0 s
-    4 x READY    after   4.0 s
-```
+![Demo](img/fig_demo.png)
 
-*Listing 3.2 - 20 clients, 16 workers: 16 orders are ready after 2 s, the other 4 waited in the queue*
+*Figure 3.1 - 20 clients, 16 workers: 16 orders are ready after 2 s, the other 4 waited in the queue*
 
-```
-Lab2 server 5050 --stock 1
-Lab2 demo 127.0.0.1 5050 20 croissant 1
+Then the server was started again with `--stock 1` and the same demo was run: exactly one client got the last
+croissant, the other 19 were refused at once (Figure 3.2).
 
-summary:
-    1 x READY    after   2.0 s
-   19 x REFUSED  after   0.0 s
-```
+![Last croissant](img/fig_last.png)
 
-*Listing 3.3 - 20 clients for the last croissant: exactly one gets it*
+*Figure 3.2 - 20 clients for the last croissant: exactly one gets it*
 
 ### 3.3 Answers to the questions
 
@@ -289,7 +260,7 @@ Two croissants were sold, but only one existed.
 ```
 
 In `PlaceOrder` the check and the subtraction are inside the same lock, so B reads the stock only after A has taken
-it, and B gets REFUSED. Listing 3.3 shows it with 20 clients.
+it, and B gets REFUSED. Figure 3.2 shows it with 20 clients.
 
 **3. A worker tells a client READY while that client's thread is reading. What must you take care of?** Reading and
 writing at the same time is fine, because TCP is full duplex. The danger is two threads writing at the same time,
@@ -312,33 +283,20 @@ connected, `TrySetProvider` sends all current alerts as soon as a provider conne
 
 ### 4.2 Results
 
-```
-provider:  OK role=provider
-provider:  DELIVERED coffee +30 = 50
-client:    order tea 16          -> ACCEPTED order=2 time=48s
-provider:  ALERT tea is low: 3 left
-```
+Client A tried to deliver and got an error. The provider delivered 30 coffees. Then client A ordered 16 teas; the tea
+fell to 3, and the provider received an alert without asking for it (Figure 4.1).
 
-*Listing 4.1 - The provider delivers and receives an alert without asking*
+![Provider](img/fig_provider.png)
 
-```
-11:36:11.549 | 127.0.0.1:57806 | delivery: coffee +30 = 50
-11:36:12.612 | 127.0.0.1:57807 | client: order tea 16
-11:36:12.613 | shop            | ALERT tea is low: 3 left
-11:36:12.613 | 127.0.0.1:57807 | order #2 accepted: tea 16, 48s
-```
+*Figure 4.1 - Client A and the provider: only the provider delivers, and it gets the alert at once*
 
-*Listing 4.2 - Server log of the delivery and the alert*
+Then the provider left (`quit`) and client B ordered 14 croissants, so the croissants fell to 4 while no provider was
+online. The server kept the alert (Figure 5.1, line "no provider online, will be sent when it connects"), and the
+provider received it as soon as it connected again (Figure 4.2).
 
-```
-client (no provider online):  order croissant 2  -> croissant=4 left
-server log: ALERT croissant is low: 4 left (no provider online, will be sent
-            when it connects)
-provider connects later:      OK role=provider
-                              ALERT croissant is low: 4 left
-```
+![Provider later](img/fig_provider_later.png)
 
-*Listing 4.3 - A provider that connects later still receives the alert*
+*Figure 4.2 - A provider that connects later still receives the alert*
 
 ### 4.3 Answers to the questions
 
@@ -399,45 +357,23 @@ written back.
 
 ### 5.2 Results
 
-```
-11:36:12.613 | 127.0.0.1:57807 | order #2 accepted: tea 16, 48s
-11:36:13.637 | 127.0.0.1:57807 | client: QUIT
-11:36:13.637 | 127.0.0.1:57807 | orders cancelled, products back in stock: #2 (tea 16)
-11:36:13.637 | worker 2        | order #2 stopped, client gone
-```
+Four failures were made on purpose, and the server window shows all of them (Figure 5.1):
 
-*Listing 5.2 - A client leaves while its order is prepared*
+- client A typed `quit` while its 16 teas were prepared: the order was cancelled and the tea went back to the stock;
+- the process of client B was killed (`Stop-Process -Force`) while its coffee was prepared: the server saw
+  `ConnectionReset` at once and put the croissants and the coffee back;
+- client C stopped its heartbeat with `test silent`, which looks like a lost network: after 5 s without data the
+  server dropped it and cancelled its order;
+- client D sent a line of 400 bytes and invalid bytes: both got an ERROR and the shop kept working. Then the server
+  process was killed, and client D ended by itself (Figure 5.2).
 
-```
-11:36:57.922 | 127.0.0.1:51797 | order #2 accepted: coffee 5, 20s
-11:37:00.749 | worker 11       | order #2 stopped, client gone
-11:37:00.750 | 127.0.0.1:51797 | orders cancelled, products back in stock: #2 (coffee 5)
-11:37:00.750 | 127.0.0.1:51797 | client left: connection broken: ConnectionReset
-another client: MENU coffee=6 (4s), tea=6 (3s), croissant=4 (2s)
-```
+![Server log](img/fig_failures_log.png)
 
-*Listing 5.3 - The client process is killed (taskkill /F): the coffee is back in the stock*
+*Figure 5.1 - The server window: a client that quits, a client that is killed, a lost network*
 
-```
-client:  ACCEPTED order=5 time=6s
-client:  PING stopped. The server should drop us in about 5 s.
-server:  11:36:22.767 | worker 13       | order #5 stopped, client gone
-server:  11:36:22.767 | 127.0.0.1:57810 | orders cancelled, products back ...
-server:  11:36:22.767 | 127.0.0.1:57810 | client left: no heartbeat for 5 s,
-         network lost
-client:  *** the server closed the connection, bye
-```
+![Clients](img/fig_failures.png)
 
-*Listing 5.4 - Lost network simulated with test silent: noticed after 5 s*
-
-```
-client:  test long  -> ERROR message too long (max 256 bytes)
-client:  test junk  -> ERROR invalid bytes, send UTF-8 text lines
-client:  (server process killed)
-         *** connection lost, bye
-```
-
-*Listing 5.5 - Invalid input, and a server that disappears*
+*Figure 5.2 - Client C (coffee=50: the coffee of the killed client B is back; lost network) and client D*
 
 ### 5.3 Answers to the questions
 
@@ -445,9 +381,9 @@ client:  (server process killed)
 
 - Closed window or `quit`: `Receive` returns 0. Noticed at once.
 - Killed process: the operating system closes the socket, `Receive` returns 0 or throws `ConnectionReset`. Noticed at
-  once (Listing 5.3).
+  once (Figure 5.1).
 - Lost network: nothing arrives, so it is not noticed at once. It is noticed by the heartbeat timeout after 5 s
-  (Listing 5.4), or by TCP keep-alive for clients without PING.
+  (Figures 5.1 and 5.2), or by TCP keep-alive for clients without PING.
 
 **2. A client disappears while a worker prepares its order. How does the worker stop, and how do the products get
 back?** `ClientGone` marks the order `Cancelled`, adds its products back to the stock and calls

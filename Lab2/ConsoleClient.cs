@@ -14,6 +14,7 @@ public sealed class ConsoleClient
     private readonly Connection _conn;
     private readonly object _console = new();
     private readonly StringBuilder _typed = new();
+    private bool _promptShown;   // the prompt is drawn only while ReadInput waits for a line
     private readonly object _pingGate = new();   // keeps a PING from landing between the two halves of 'test split'
     private volatile bool _heartbeat = true;
     private volatile bool _quitting;
@@ -139,7 +140,7 @@ public sealed class ConsoleClient
     {
         lock (_console)
         {
-            if (Console.IsInputRedirected) { Console.WriteLine(text); return; }
+            if (Console.IsInputRedirected || !_promptShown) { Console.WriteLine(text); return; }
             int width = Math.Max(1, Console.BufferWidth - 1);
             Console.Write("\r" + new string(' ', Math.Min(width, Prompt.Length + _typed.Length)) + "\r");
             Console.WriteLine(text);
@@ -151,7 +152,7 @@ public sealed class ConsoleClient
     private string? ReadInput()
     {
         if (Console.IsInputRedirected) return Console.ReadLine();
-        lock (_console) Console.Write(Prompt);
+        lock (_console) { Console.Write(Prompt); _promptShown = true; }
         while (true)
         {
             var key = Console.ReadKey(intercept: true);
@@ -160,6 +161,7 @@ public sealed class ConsoleClient
                 if (key.Key == ConsoleKey.Enter)
                 {
                     Console.WriteLine();
+                    _promptShown = false;
                     string line = _typed.ToString();
                     _typed.Clear();
                     return line;
