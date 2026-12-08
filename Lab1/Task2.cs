@@ -23,7 +23,7 @@ public static class Task2
             .ToArray();
         if (files.Length == 0) throw new FileNotFoundException($"No part_*.txt files in '{dir}'.");
 
-        Console.WriteLine($"{files.Length} files in '{dir}', {threadCount} thread(s).");
+        Report.Info($"{files.Length} files in '{dir}', {threadCount} thread(s).");
 
         var sw = Stopwatch.StartNew();
 
@@ -61,7 +61,7 @@ public static class Task2
         foreach (var r in results) total.Add(r);
 
         sw.Stop();
-        foreach (var line in log) Console.WriteLine(line);
+        foreach (var line in log) Report.Info(line.TrimStart());
         Report.Print("task2", "", threadCount, sw.Elapsed, total, o);
     }
 }

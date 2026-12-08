@@ -53,9 +53,13 @@ public static class Task1c
 
         sw.Stop();
         string variant = $"batch={batchSize};capacity={(capacity > 0 ? capacity.ToString() : "unbounded")}";
-        Report.Print("task1c", variant, workerCount, sw.Elapsed, total, o);
-        Console.WriteLine($"    reader finished after {readerTime.TotalMilliseconds:F1} ms " +
-                          $"({readerTime.TotalMilliseconds / sw.Elapsed.TotalMilliseconds:P0} of the total time)");
+        double readerShare = readerTime.TotalMilliseconds / sw.Elapsed.TotalMilliseconds;
+        Report.Print("task1c", variant, workerCount, sw.Elapsed, total, o, new[]
+        {
+            ("Queue", $"{batchSize:N0} lines per batch, capacity {(capacity > 0 ? $"{capacity} batches" : "unbounded")}"),
+            ("Reader busy", $"{readerTime.TotalMilliseconds:N1} ms = {readerShare:P0} of the total time"),
+            ("", readerShare > 0.9 ? "-> the single reader is the bottleneck" : "-> the workers are the bottleneck"),
+        });
     }
 
     private static void Produce(string path, BlockingCollection<string[]> queue, int batchSize)

@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Lab1;
 
+Console.OutputEncoding = System.Text.Encoding.UTF8; // box-drawing characters in the result output
+
 try
 {
     var o = new Options(args);

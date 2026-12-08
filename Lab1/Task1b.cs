@@ -28,11 +28,11 @@ public static class Task1b
         int threadCount = o.GetInt("threads", Environment.ProcessorCount);
         string version = o.Get("version", "all");
 
-        Console.WriteLine($"Loading {o.File} into memory (not measured)...");
+        Report.Info($"Loading {o.File} into memory (not measured)...");
         var load = Stopwatch.StartNew();
         int[] numbers = NumberParser.LoadAll(o.File);
-        Console.WriteLine($"Loaded {numbers.Length:N0} numbers in {load.Elapsed.TotalSeconds:F1} s. " +
-                          $"Counting with {threadCount} threads (logical processors: {Environment.ProcessorCount}).");
+        Report.Info($"Loaded {numbers.Length:N0} numbers in {load.Elapsed.TotalSeconds:F1} s. " +
+                    $"Counting with {threadCount} threads (logical processors: {Environment.ProcessorCount}).");
 
         switch (version)
         {
@@ -40,9 +40,11 @@ public static class Task1b
             case "2": Repeat(o, () => RunOnce(o, numbers, threadCount, 2), o.GetInt("repeat", 1)); break;
             case "3": Repeat(o, () => RunOnce(o, numbers, threadCount, 3), o.GetInt("repeat", 1)); break;
             case "all":
-                Repeat(o, () => RunOnce(o, numbers, threadCount, 1), 3);
-                RunOnce(o, numbers, threadCount, 2);
-                RunOnce(o, numbers, threadCount, 3);
+                var runs = new List<RunResult>();
+                Repeat(o, () => runs.Add(RunOnce(o, numbers, threadCount, 1)), 3);
+                runs.Add(RunOnce(o, numbers, threadCount, 2));
+                runs.Add(RunOnce(o, numbers, threadCount, 3));
+                Report.PrintComparison(runs);
                 break;
             default: throw new ArgumentException("--version must be 1, 2, 3 or all");
         }
@@ -53,7 +55,7 @@ public static class Task1b
         for (int i = 0; i < times; i++) action();
     }
 
-    private static void RunOnce(Options o, int[] numbers, int threadCount, int version)
+    private static RunResult RunOnce(Options o, int[] numbers, int threadCount, int version)
     {
         var shared = new SharedCounters();
         var locker = new object();
@@ -91,7 +93,7 @@ public static class Task1b
 
         sw.Stop();
         string name = version switch { 1 => "v1-unsynchronised", 2 => "v2-lock", _ => "v3-per-thread" };
-        Report.Print("task1b", name, threadCount, sw.Elapsed, total, o);
+        return Report.Print("task1b", name, threadCount, sw.Elapsed, total, o);
     }
 
     // Version 1: "counter++" is read-modify-write; concurrent threads overwrite each other's updates.
