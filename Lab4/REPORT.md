@@ -162,7 +162,8 @@ with a status code and a JSON body `{"error": "..."}`, and is written to the log
 
 ### 2.2 The client
 
-One program has three modes. The publisher asks for its token and then publishes every typed line. The subscriber
+One program has three modes. The publisher asks for its token (typed as stars, so it is not visible on the screen)
+and then publishes every typed line. The subscriber
 prints every message and, when the broker disappears, tries again every 2 s with `?after=<last id shown>`.
 
 ```
@@ -244,52 +245,36 @@ public override async Task Subscribe(SubscribeRequest request,
 
 ### 4.2 Results
 
-Two subscribers of `news` were started, then two publishers (`teacher` and `student`) published five messages each,
-at the same time.
+Every program was started by hand in its own console window (`cmd.exe`); the figures are screenshots of these
+windows. The broker was started in its folder with `HttpBroker 8080`. Two subscribers of `news` were started, then two
+publishers, `teacher` and `student`. Each publisher asked for its token, which is shown as stars, and then both
+published five messages at the same time.
 
-```
-11:11:47.245 | [::1]:49858 | GET /topics/news/stream    | news | -  | 200 OK, subscribed (last id 0)
-11:11:47.245 | [::1]:49859 | GET /topics/news/stream    | news | -  | 200 OK, subscribed (last id 0)
-11:11:48.866 | [::1]:49860 | POST /topics/news/messages | news | #1 | 202 Accepted (token of teacher)
-11:11:48.868 | [::1]:49861 | POST /topics/news/messages | news | #2 | 202 Accepted (token of student)
-11:11:48.869 | [::1]:49859 | deliver                    | news | #1 | ok
-11:11:48.869 | [::1]:49858 | deliver                    | news | #1 | ok
-11:11:48.870 | [::1]:49859 | deliver                    | news | #2 | ok
-11:11:48.870 | [::1]:49858 | deliver                    | news | #2 | ok
-...
-11:11:51.695 | [::1]:49859 | deliver                    | news | -  | failed: subscriber gone, removed
-```
+![HTTP publishers](img/fig_http_pub.png)
 
-*Listing 4.1 - HTTP broker log: two publishers, two subscribers, one subscriber killed*
+*Figure 4.1 - The two publishers: every message gets its own id, the ids of the two publishers interleave*
 
-```
-subscribed to [news] (last id 0), waiting for messages, Ctrl+C to stop
-[news] teacher: teacher msg 1   (#1, 11:11:48)
-[news] student: student msg 1   (#2, 11:11:48)
-[news] teacher: teacher msg 2   (#3, 11:11:48)
-[news] student: student msg 2   (#4, 11:11:48)
-...
-[news] student: student msg 5   (#10, 11:11:48)
+![HTTP subscribers](img/fig_http_sub.png)
 
-ids received by subscriber 1: 1 2 3 4 5 6 7 8 9 10
-the outputs of subscriber 1 and subscriber 2 are identical
-```
+*Figure 4.2 - The two subscribers: ids 1-10, no repeats, the same order in both*
 
-*Listing 4.2 - Subscriber window: ids 1–10, no repeats, the same order in both subscribers*
+Then subscriber 2 was stopped with Ctrl+C and the teacher published one more message. The broker noticed that
+subscriber 2 was gone when it tried to deliver message 11, removed it, and delivered to subscriber 1 only. The list of
+topics shows 11 messages and 1 subscriber.
 
-```
-11:42:35.897 | ipv6:[::1]:64842 | Subscribe | news | -  | OK, subscribed (last id 0)
-11:42:37.928 | ipv6:[::1]:64845 | Publish   | news | #1 | OK (token of teacher)
-11:42:37.937 | ipv6:[::1]:64842 | deliver   | news | #1 | ok
-11:42:37.937 | ipv6:[::1]:64843 | deliver   | news | #1 | ok
-...
-11:42:40.535 | ipv6:[::1]:64843 | deliver   | news | -  | subscriber gone, removed
-$ GrpcPubSub topics http://localhost:50061
-1 topics
-  news                10 messages    2 subscribers
-```
+![HTTP broker log](img/fig_http_gone.png)
 
-*Listing 4.3 - The same test over gRPC*
+*Figure 4.3 - The broker's log: two publishers, two subscribers, a subscriber that is gone; the list of topics*
+
+The same test was run over gRPC with `GrpcBroker 50051` and `GrpcPubSub`.
+
+![gRPC deliver](img/fig_grpc_deliver.png)
+
+*Figure 4.4 - gRPC: subscriber 1 and the student publisher*
+
+![gRPC gone](img/fig_grpc_gone.png)
+
+*Figure 4.5 - gRPC: the broker's log, subscriber 2 stopped with Ctrl+C, the list of topics*
 
 ## 5 TASK 2 – RESTARTS
 
@@ -318,33 +303,24 @@ idempotent and a repeated request could publish the message twice.
 
 ### 5.2 Results
 
-```
-broker killed, publisher:  not sent, broker unreachable: No connection could be made
-                           because the target machine actively refused it.
-subscriber:  broker unreachable: ... An existing connection was forcibly closed ...
-             trying again in 2 s ...
-broker restarted:  11:11:58.543 | loaded topic 'news': 12 messages, last id 12
-subscriber:  subscribed to [news] (last id 12), waiting for messages
-publisher:   accepted: #13 at 11:12:02
-subscriber:  [news] teacher: after restart   (#13, 11:12:02)
-```
+The process of the HTTP broker was killed (`Stop-Process -Force`, at 13:27:58), so it had no chance to save anything
+at the end. The teacher published while the broker was down and got an error. Subscriber 1 lost its stream and tried
+again every 2 s. Then `HttpBroker 8080` was started again in the same window: it loaded the 11 messages from the
+disk, subscriber 1 came back with `?after=11`, and the next message got id 12 (Figure 5.1).
 
-*Listing 5.2 - The broker is killed and started again (HTTP); the gRPC broker gave the same result*
+![HTTP restart](img/fig_http_restart.png)
 
-```
-[
-  {
-    "id": 1,
-    "topic": "news",
-    "sender": "teacher",
-    "body": "teacher msg 1",
-    "time": "2026-12-08T09:11:48.8438808Z"
-  },
-  ...
-]
-```
+*Figure 5.1 - The HTTP broker is killed and started again: publisher, subscriber 1 and the broker*
 
-*Listing 5.3 - data/news.json*
+![File](img/fig_http_file.png)
+
+*Figure 5.2 - The end of data/news.json, read with type*
+
+The gRPC broker was killed and started again in the same way, with the same result (Figure 5.3).
+
+![gRPC restart](img/fig_grpc_restart.png)
+
+*Figure 5.3 - The gRPC broker is killed and started again: publisher and subscriber 1*
 
 ## 6 TASK 3 – STRANGERS
 
@@ -369,34 +345,22 @@ token: only publishing is protected.
 
 ### 6.2 Results
 
-```
-401 no token:        {"error":"a valid token is needed: Authorization: Bearer <token>"}
-403 student->grades: {"error":"student may not publish to grades"}
-403 impersonate:     {"error":"this token belongs to student, not to teacher"}
-400 bad json:        {"error":"the body is not a JSON object"}
-400 no body field:   {"error":"body must have 1-4000 characters"}
-415 text/plain:      {"error":"send Content-Type: application/json"}
-400 bad topic:       {"error":"bad topic name (1-40 of a-z 0-9 - _)"}
-404:                 {"error":"no such address; use /topics, ..."}
-405 DELETE /topics:  HTTP/1.1 405 Method Not Allowed, Allow: GET
-413 70 KB body:      {"error":"request bigger than 65536 bytes"}
-400 ?after=abc:      {"error":"after must be a message id (0 or more)"}
-```
+The error answers of the HTTP broker were tested with `curl` in a console. The tokens were put in environment
+variables first (`TEACHER`, `STUDENT`), so they do not appear on the screen; `B` is the address of the broker and
+`J` the header `Content-Type: application/json`. Every request got the expected status code and a JSON error, and
+every one was written in the broker's log (Figures 6.1 and 6.2).
 
-*Listing 6.1 - Error answers of the HTTP broker (tested with curl)*
+![curl](img/fig_http_errors.png)
 
-```
-GrpcPubSub publish ... news teacher wrongtoken
-  Unauthenticated: a valid token is needed: authorization: Bearer <token>
-GrpcPubSub publish ... grades student <student token>
-  PermissionDenied: student may not publish to grades
-GrpcPubSub publish ... news teacher <student token>
-  PermissionDenied: this token belongs to student, not to teacher
-GrpcPubSub publish ... BAD teacher <teacher token>
-  InvalidArgument: bad topic name (1-40 of a-z 0-9 - _)
-```
+*Figure 6.1 - Error answers of the HTTP broker, tested with curl*
 
-*Listing 6.2 - Error answers of the gRPC broker*
+![curl log](img/fig_http_errors_log.png)
+
+*Figure 6.2 - The same requests in the log of the HTTP broker*
+
+![gRPC errors](img/fig_grpc_errors.png)
+
+*Figure 6.3 - Error answers of the gRPC broker, and its log*
 
 ## 7 TWO COMPUTERS
 
@@ -406,14 +370,9 @@ laptop `allow_lan.ps1` is run once as administrator: it allows `HttpListener` to
 it prints the IP addresses of the computer; the other laptop then uses `http://<that IP>:8080` or `:50051` instead of
 `localhost`. Without the script the HTTP broker falls back to `localhost` only and says so.
 
-```
-11:11:44.953 | HTTP broker on http://localhost:8090/ only (run allow_lan.ps1 once,
-               as admin, for other computers)
-11:11:44.978 | this computer's IPs: Wi-Fi 172.18.7.189, vEthernet (Default Switch)
-               172.24.0.1
-```
-
-*Listing 7.1 - The broker prints where it listens and the addresses to use*
+The first lines of the broker window in Figure 6.2 show this: the broker listens on `localhost` only, because
+`allow_lan.ps1` was not run on the test laptop, and it prints the two IP addresses of the computer. The gRPC broker
+(Figure 6.3) listens on every network card without any extra step.
 
 ## 8 COMPARISON OF HTTP AND GRPC
 

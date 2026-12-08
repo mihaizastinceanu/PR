@@ -39,7 +39,7 @@ static async Task<int> Publish(HttpClient http, string topic, string name, strin
     if (token == null)
     {
         Console.Write($"token of {name} (from the broker's tokens.json): ");
-        token = Console.ReadLine()?.Trim() ?? "";
+        token = ReadSecret();
     }
     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     Console.WriteLine($"publishing to [{topic}] as {name}. Type a line and press Enter (empty line or Ctrl+Z to stop).");
@@ -128,5 +128,22 @@ static async Task<int> Topics(HttpClient http)
     {
         Console.WriteLine($"broker unreachable: {e.Message}");
         return 2;
+    }
+}
+
+// The token is typed without showing it: every character is printed as '*'.
+static string ReadSecret()
+{
+    if (Console.IsInputRedirected) return Console.ReadLine()?.Trim() ?? "";
+    var typed = new System.Text.StringBuilder();
+    while (true)
+    {
+        var key = Console.ReadKey(intercept: true);
+        if (key.Key == ConsoleKey.Enter) { Console.WriteLine(); return typed.ToString().Trim(); }
+        if (key.Key == ConsoleKey.Backspace)
+        {
+            if (typed.Length > 0) { typed.Length--; Console.Write("\b \b"); }
+        }
+        else if (!char.IsControl(key.KeyChar)) { typed.Append(key.KeyChar); Console.Write('*'); }
     }
 }
