@@ -153,32 +153,26 @@ private void OnGeneral(Packet p)
 
 ### 2.2 Results
 
-Three peers ran on one computer: Ana and Ion with the passphrase `secret`, and Eve with the passphrase `other`.
+Every peer was started by hand in its own console window (`cmd.exe`) on one computer: Ana and Ion with the
+passphrase `secret`, and Eve with the passphrase `other`. Ion wrote first, then Ana. The figures are screenshots of
+these windows.
 
-```
-Ana:  [11:37:33] Ion: hi Ana, Ion here
-      [11:37:34] Ana (me): hello everyone
-Ion:  [11:37:33] Ion (me): hi Ana, Ion here
-      [11:37:34] Ana: hello everyone
-Eve:  [11:37:33] Ion: hi Ana, Ion here
-      [11:37:34] Ana: hello everyone
-```
+![General channel](img/fig_general.png)
 
-*Listing 2.2 - Every peer, the author included, shows every message once*
+*Figure 2.1 - The windows of Ana, Ion and Eve: every peer, the author included, shows every message once*
 
-```
-Ana:  too long: 600 characters, at most 500
-      sent 2 invalid datagrams; every peer drops them and writes it in its log
-      sent a 6 KB datagram; every peer drops it (buffer is 4096 bytes)
-Ion's log:
-11:37:38.585 | DROP | 172.18.7.189:57472 | general: not a flat JSON object of
-             strings: this is not json {{{
-11:37:38.585 | DROP | 172.18.7.189:57472 | general: bad name: {"app":"lanchat-mz",
-             "v":"1","type":"msg","id":"x","name":"bad name!",...}
-11:37:39.109 | DROP | 172.18.7.189:57472 | general: datagram bigger than 4096 bytes
-```
+Then Ana sent a line of 559 characters and the two test commands. The long line is refused before it is sent; the
+invalid and the oversized datagrams reach the others and are dropped (Figure 2.2). What every peer dropped was read
+afterwards from the logs with `findstr` (Figure 2.3). Every datagram appears twice in a log: the computer has two
+network cards (Wi-Fi 172.18.7.189 and a virtual card 172.24.0.1), and the broadcast is sent on both.
 
-*Listing 2.3 - A message over 500 characters, invalid and oversized datagrams*
+![Limits](img/fig_limits.png)
+
+*Figure 2.2 - Ana's window: a line over 500 characters, invalid datagrams and a datagram of 6 KB*
+
+![Logs](img/fig_logs.png)
+
+*Figure 2.3 - The logs of Ion, Ana and Eve, read in a console with findstr*
 
 ### 2.3 Answers to the questions
 
@@ -202,7 +196,7 @@ same `mid` and are skipped.
 JSON fields stay below about 1 400 bytes, so one datagram fits in one Ethernet frame and is not fragmented. A UDP
 datagram can carry at most 65 507 bytes, so 100 000 characters cannot be sent in one datagram at all (`SendTo` fails
 with `MessageSize`). A large but legal datagram would be split into many IP fragments, and the loss of one fragment
-loses all of it. The receive buffer has 4096 bytes, and a bigger datagram is dropped and logged (Listing 2.3).
+loses all of it. The receive buffer has 4096 bytes, and a bigger datagram is dropped and logged (Figure 2.3).
 
 ## 3 TASK 2 – WHO IS ONLINE
 
@@ -214,15 +208,14 @@ another peer online. The housekeeping thread broadcasts `ping` every 5 s and rem
 15 s. On `/quit` the peer broadcasts `bye` and the others remove it at once.
 
 If two peers join with the same name at the same moment, both are still in their join window. The rule is the same on
-both sides: the peer with the smaller id keeps the name and answers `taken`, the other one prints an error and exits.
+both sides: the peer with the smaller id keeps the name and answers `taken`, the other one prints an error and exits. Both receive threads can find a conflict at the same moment, so `Leave`
+lets only the first one print and exit.
 
 ```
 if (sameAsMine && _joining && string.CompareOrdinal(_id, p.Id) > 0)
 {
-    _ui.Print($"*** {p.Name} is joining with the same name at the same "
-              + "moment, and wins. Choose another name.");
-    _running = false;
-    Environment.Exit(3);
+    Leave($"*** {p.Name} is joining with the same name at the same "
+          + "moment, and wins. Choose another name.");   // print, exit
 }
 if (conflict)   // same name as mine, or as another peer online
 {
@@ -239,40 +232,26 @@ SendTo(Packet.Create("here", _id, _name), from);
 
 ### 3.2 Results
 
-```
-Ana:  joined the chat on port 5000 as Ana. online: Ion (172.18.7.189:57473)
-      *** Eve joined (172.18.7.189:57474)
-Ion:  joined the chat on port 5000 as Ion. online: Ana (172.18.7.189:57472),
-      Eve (172.18.7.189:57474)
-Eve:  joined the chat on port 5000 as Eve. online: Ana (172.18.7.189:57472),
-      Ion (172.18.7.189:57473)
-second "Ana":
-      *** the name Ana is already used in this chat, choose another one
-```
+The joins are visible in Figure 2.1: Ana started alone, Ion found Ana, Eve found both, and Ana and Ion printed
+`*** Eve joined`. A second peer named Ana was started in a fourth window and was refused. Then two peers named Max
+were started on port 5097 with Enter pressed in both windows at the same moment: one kept the name, the other exited
+(Figure 3.1).
 
-*Listing 3.2 - Peers find each other; a second Ana is refused*
+![Names](img/fig_names.png)
 
-```
-Max (1): joined the chat on port 5096 as Max. online: only you
-Max (2): *** Max is joining with the same name at the same moment, and wins.
-         Choose another name.
-```
+*Figure 3.1 - A second Ana is refused; two peers named Max start at the same moment*
 
-*Listing 3.3 - Two peers start with the same name at the same moment*
+At the end Ion typed `/quit`, and the process of Eve was killed (`Stop-Process -Force`, at 13:01:54), so Eve could not
+say goodbye. Ana saw Ion leave at once and Eve disappear after 15 s of silence (Figure 3.2).
 
-```
-Ana:  *** Ion left the chat                        (Ion typed /quit)
-      *** Eve is gone (no sign of life for 15 s)   (Eve killed at 11:37:44,
-                                                    last ping at 11:37:42)
-      online: only you
-```
+![Leave](img/fig_leave.png)
 
-*Listing 3.4 - A peer that leaves politely and a peer that is killed*
+*Figure 3.2 - The windows of Ion, Eve and Ana: Ion leaves with /quit, the process of Eve is killed*
 
 ### 3.3 Answers to the questions
 
 **1. How does a new peer learn who is already online, and how long does it take?** It broadcasts `join`, and every
-peer answers `here` with a unicast datagram. After the join window of 1 s the newcomer knows everybody (Listing 3.2).
+peer answers `here` with a unicast datagram. After the join window of 1 s the newcomer knows everybody (Figure 2.1).
 If a `here` is lost, the peer still appears with its next `ping`, at most 5 s later.
 
 **2. The process of a peer is killed. How and when do the others notice? Why can they not notice it at once, as a TCP
@@ -283,7 +262,7 @@ the same as "nothing to say". Only a timeout can decide.
 
 **3. Two peers start with the same name at the same moment. What happens?** Both are in their join window and each
 receives the `join` of the other. Both apply the same rule: the smaller id keeps the name and answers `taken`, the
-bigger id prints an error and exits. Exactly one of them stays (Listing 3.3).
+bigger id prints an error and exits. Exactly one of them stays (Figure 3.1).
 
 ## 4 TASK 3 – PRIVATE MESSAGES
 
@@ -295,15 +274,12 @@ only. The receiver checks that the decrypted message is for its own name and fro
 
 ### 4.2 Results
 
-```
-Ana:  [11:37:35] (private) me -> Ion: see you at 5
-      *** no user 'Ghost' is online (see /users)
-      online: Eve (172.18.7.189:57474), Ion (172.18.7.189:57473)
-Ion:  [11:37:35] (private) Ana -> me: see you at 5
-Eve:  (nothing)
-```
+Ana sent a private message to Ion, then one to a name that is not online, and asked for the list of users. The
+message appeared only in Ion's window; Eve's window did not change (Figure 4.1).
 
-*Listing 4.1 - A private message reaches only Ion; an unknown name gives an error*
+![Private](img/fig_private.png)
+
+*Figure 4.1 - A private message reaches only Ion; an unknown name gives an error*
 
 ### 4.3 Answers to the questions
 
@@ -359,19 +335,11 @@ is dropped and logged.
 
 ### 5.2 Results
 
-```
-Ana's log (on the wire, encrypted):
-SENT | 172.18.7.189:57473 | pm {"app":"lanchat-mz","v":"1","type":"pm",
-     "id":"4f6312c5...","name":"Ana","nonce":"KzzC9lT9NipyNbrG",
-     "data":"uBuQf53yWscOnze+wBFle7j51IfYYGCJuT4H126CmEmWPNBbLrdeGX9I..."}
-Ion's log:
-11:37:35.918 | PM   | 172.18.7.189:57472 | decrypted from Ana: see you at 5
-Eve's log (Ana sent "/msg Eve can you read this", Eve has another passphrase):
-11:37:40.141 | DROP | 172.18.7.189:57472 | private message: authentication
-             failed (other passphrase or changed on the way)
-```
-
-*Listing 5.2 - The private message is encrypted on the wire; a wrong key cannot read it*
+The logs in Figure 2.3 show the private messages on the wire. Ana's `SENT` lines carry only the nonce and the
+ciphertext (`data`), never the text. Ion decrypted his message (`PM ... decrypted from Ana: see you at 5`). Ana also
+sent `/msg Eve can you read this` (Figure 2.2); Eve uses another passphrase, so her key is different, the check of
+the tag failed, and she dropped the message (`private message: authentication failed`). Nothing appeared in Eve's
+window (Figure 3.2).
 
 ### 5.3 Answers to the questions
 
@@ -395,7 +363,7 @@ middle.
 
 **4. Can somebody who does not know the passphrase change an encrypted message without the receiver noticing? What
 protects against it?** No. GCM adds a 16-byte authentication tag computed with the key over the ciphertext and the
-additional data. A single changed bit makes the check fail, and the peer drops the datagram (Listing 5.2). Without the
+additional data. A single changed bit makes the check fail, and the peer drops the datagram (Figure 2.3). Without the
 key a valid tag cannot be computed.
 
 ## 6 CONTROL QUESTIONS

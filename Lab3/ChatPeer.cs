@@ -222,9 +222,7 @@ public sealed class ChatPeer
             case "taken":
                 if (p["to"] == _id)
                 {
-                    _ui.Print($"*** the name {_name} is already used in this chat, choose another one");
-                    _running = false;
-                    Environment.Exit(3);
+                    Leave($"*** the name {_name} is already used in this chat, choose another one");
                 }
                 break;
             case "bye":
@@ -252,9 +250,7 @@ public sealed class ChatPeer
             // Two peers join with the same name at the same moment: the smaller id keeps the name.
             if (sameAsMine && _joining && string.CompareOrdinal(_id, p.Id) > 0)
             {
-                _ui.Print($"*** {p.Name} is joining with the same name at the same moment, and wins. Choose another name.");
-                _running = false;
-                Environment.Exit(3);
+                Leave($"*** {p.Name} is joining with the same name at the same moment, and wins. Choose another name.");
             }
         }
         if (conflict)
@@ -418,6 +414,16 @@ public sealed class ChatPeer
     }
 
     private bool IsJoining() { lock (_lock) return _joining; }
+
+    // Both receive threads can find a name conflict at the same moment: only the first one prints and exits.
+    private int _leaving;
+    private void Leave(string why)
+    {
+        if (Interlocked.Exchange(ref _leaving, 1) == 1) { Thread.Sleep(Timeout.Infinite); return; }
+        _ui.Print(why);
+        _running = false;
+        Environment.Exit(3);
+    }
 
     private string UsersLine()
     {
