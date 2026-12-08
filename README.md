@@ -1,3 +1,14 @@
+# PR labs (Network Programming)
+
+| lab | topic | folder |
+|---|---|---|
+| 1 | Concurrency in practice | this page, `Lab1/` |
+| 2 | Coffee shop server on TCP sockets | [Lab2/README.md](Lab2/README.md) |
+| 3 | LAN chat on UDP, no server | [Lab3/README.md](Lab3/README.md) |
+| 4 | Message broker: HTTP + gRPC | [Lab4/README.md](Lab4/README.md) |
+
+All labs: C# / .NET 8. Open `PR.sln` in Rider, or `dotnet build PR.sln -c Release`.
+
 # Lab 1 – Concurrency in Practice (C# / .NET 8, JetBrains Rider)
 
 One console program, `Lab1`. The first command-line argument picks the task, and options pick the configuration.

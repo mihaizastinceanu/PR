@@ -13,3 +13,12 @@ obj/
 
 # personal defense notes
 PRESENTATION.md
+
+# local NuGet location (D: only)
+nuget.config
+
+# runtime files of labs 3 and 4
+chat-*.log
+broker.log
+data/
+tokens.json

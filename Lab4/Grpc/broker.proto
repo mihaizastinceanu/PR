@@ -1,0 +1,55 @@
+// Lab 4, Part 2: the contract between the broker, the publishers and the subscribers.
+// Every program generates its C# classes from this file at build time (Grpc.Tools).
+syntax = "proto3";
+
+package lab4;
+
+option csharp_namespace = "Lab4.Contract";
+
+import "google/protobuf/timestamp.proto";
+
+service Broker {
+  rpc Publish (PublishRequest) returns (PublishReply);                // unary: one request, one answer
+  rpc Subscribe (SubscribeRequest) returns (stream Message);          // server streaming: stays open
+  rpc ListTopics (ListTopicsRequest) returns (ListTopicsReply);       // unary
+}
+
+message Message {
+  int64 id = 1;
+  string topic = 2;
+  string sender = 3;
+  string body = 4;
+  google.protobuf.Timestamp time = 5;
+}
+
+// The publisher sends only these; the broker adds the id and the time.
+// The token goes in the metadata: authorization: Bearer <token>
+message PublishRequest {
+  string topic = 1;
+  string sender = 2;
+  string body = 3;
+}
+
+message PublishReply {
+  int64 id = 1;
+  google.protobuf.Timestamp time = 2;
+}
+
+// Without "after": only new messages. With "after": first the stored messages with a bigger id (reconnect).
+message SubscribeRequest {
+  string topic = 1;
+  optional int64 after = 2;
+}
+
+message ListTopicsRequest {
+}
+
+message ListTopicsReply {
+  repeated TopicInfo topics = 1;
+}
+
+message TopicInfo {
+  string topic = 1;
+  int64 size = 2;
+  int32 subscribers = 3;
+}
