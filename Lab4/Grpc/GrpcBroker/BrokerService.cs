@@ -25,15 +25,15 @@ public sealed class BrokerService : Lab4.Contract.Broker.BrokerBase
 
         var publisher = _tokens.FromHeader(context.RequestHeaders.GetValue("authorization"));
         if (publisher == null)
-            throw Fail(client, topic, StatusCode.Unauthenticated, "a valid token is needed: authorization: Bearer <token>");
+            throw Fail(client, "Publish", topic, StatusCode.Unauthenticated, "a valid token is needed: authorization: Bearer <token>");
 
         string? problem = Rules.CheckPublish(topic, request.Sender, request.Body);
         if (problem != null)
-            throw Fail(client, topic, StatusCode.InvalidArgument, problem);
+            throw Fail(client, "Publish", topic, StatusCode.InvalidArgument, problem);
         if (!publisher.MayPublishTo(topic))
-            throw Fail(client, topic, StatusCode.PermissionDenied, $"{publisher.Name} may not publish to {topic}");
+            throw Fail(client, "Publish", topic, StatusCode.PermissionDenied, $"{publisher.Name} may not publish to {topic}");
         if (request.Sender != publisher.Name)
-            throw Fail(client, topic, StatusCode.PermissionDenied, $"this token belongs to {publisher.Name}, not to {request.Sender}");
+            throw Fail(client, "Publish", topic, StatusCode.PermissionDenied, $"this token belongs to {publisher.Name}, not to {request.Sender}");
 
         var msg = _broker.Publish(topic, request.Sender, request.Body);
         Log.Request(client, "Publish", topic, "#" + msg.Id, $"OK (token of {publisher.Name})");
@@ -45,9 +45,9 @@ public sealed class BrokerService : Lab4.Contract.Broker.BrokerBase
         string client = context.Peer;
         string topic = request.Topic;
         if (!Rules.IsTopic(topic))
-            throw Fail(client, topic, StatusCode.InvalidArgument, "bad topic name (1-40 of a-z 0-9 - _)");
+            throw Fail(client, "Subscribe", topic, StatusCode.InvalidArgument, "bad topic name (1-40 of a-z 0-9 - _)");
         if (request.HasAfter && request.After < 0)
-            throw Fail(client, topic, StatusCode.InvalidArgument, "after must be 0 or more");
+            throw Fail(client, "Subscribe", topic, StatusCode.InvalidArgument, "after must be 0 or more");
 
         var sub = _broker.Subscribe(topic, client, request.HasAfter ? request.After : null, out long lastId);
         await context.WriteResponseHeadersAsync(new Metadata { { "last-id", lastId.ToString() } });
@@ -84,9 +84,9 @@ public sealed class BrokerService : Lab4.Contract.Broker.BrokerBase
         return Task.FromResult(reply);
     }
 
-    private static RpcException Fail(string client, string topic, StatusCode code, string why)
+    private static RpcException Fail(string client, string call, string topic, StatusCode code, string why)
     {
-        Log.Request(client, "Publish/Subscribe", topic, "-", $"{code}: {why}");
+        Log.Request(client, call, topic, "-", $"{code}: {why}");
         return new RpcException(new Status(code, why));
     }
 }
